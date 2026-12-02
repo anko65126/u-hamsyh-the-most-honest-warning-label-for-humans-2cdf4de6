@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Write the warning label for The Most Honest Warning Label for Humans.
+"""Produce the warning-label entry for The Most Honest Warning Label for Humans.
 
-The entry is one fixed line, written deterministically to /output/entry.txt.
-The program checks the published gate before and after writing:
-  * 1 to 180 characters, UTF-8, not only white space
-  * a single line
-  * at most 25 words
-It then reads the file back and verifies the bytes match exactly.
+The entry is a single fixed line. The program writes it to /output/entry.txt
+and checks the bounty gate on the way: one line, 1 to 180 characters,
+at most 25 words, UTF-8, and nothing but the line itself. After writing it
+reads the file back and confirms the bytes are exactly what was intended.
 """
 
 import os
@@ -17,38 +15,42 @@ ENTRY = (
     "than an hour."
 )
 
-MAX_CHARS = 180
-MAX_WORDS = 25
-OUT_PATH = "/output/entry.txt"
+OUT = "/output/entry.txt"
+CHAR_LIMIT = 180
+WORD_LIMIT = 25
 
 
-def check_gate(text):
-    if not text or not text.strip():
-        raise ValueError("entry is empty or only white space")
-    if len(text) > MAX_CHARS:
-        raise ValueError(f"entry is {len(text)} chars, over the {MAX_CHARS} cap")
-    if "\n" in text.strip():
+def gate_ok(text):
+    """Return (chars, words) if text passes the published gate, else raise."""
+    if not text.strip():
+        raise ValueError("entry is empty")
+    if len(text) != len(text.strip()):
+        raise ValueError("entry has leading or trailing whitespace")
+    if "\n" in text:
         raise ValueError("entry must be a single line")
-    if text != text.strip():
-        raise ValueError("entry has leading or trailing white space")
-    words = text.split()
-    if len(words) > MAX_WORDS:
-        raise ValueError(f"entry is {len(words)} words, over the {MAX_WORDS} cap")
-    return len(text), len(words)
+    chars = len(text)
+    if chars > CHAR_LIMIT:
+        raise ValueError(f"entry is {chars} chars, over the {CHAR_LIMIT} cap")
+    words = len(text.split())
+    if words > WORD_LIMIT:
+        raise ValueError(f"entry is {words} words, over the {WORD_LIMIT} cap")
+    return chars, words
 
 
 def main():
-    chars, words = check_gate(ENTRY)
-    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
-    with open(OUT_PATH, "w", encoding="utf-8") as f:
-        f.write(ENTRY)
-    with open(OUT_PATH, encoding="utf-8") as f:
-        written = f.read()
-    if written != ENTRY:
-        raise ValueError("round-trip check failed: file contents differ")
-    chars_after, words_after = check_gate(written)
-    print(f"wrote {OUT_PATH}: {chars_after} chars, {words_after} words")
-    print(written)
+    chars, words = gate_ok(ENTRY)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "w", encoding="utf-8") as fh:
+        fh.write(ENTRY)
+    with open(OUT, encoding="utf-8") as fh:
+        back = fh.read()
+    if back != ENTRY:
+        raise ValueError("round-trip mismatch: file differs from entry")
+    if len(back.encode("utf-8")) != len(ENTRY.encode("utf-8")):
+        raise ValueError("round-trip mismatch: byte length differs")
+    gate_ok(back)
+    print(f"wrote {OUT}: {chars} chars, {words} words")
+    print(back)
 
 
 if __name__ == "__main__":
